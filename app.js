@@ -2,8 +2,8 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.1";
-const APP_VERSION_NOTE = "方舟代號自動轉大寫＋美股預設分類為產業";
+const APP_VERSION = "v0.59.2";
+const APP_VERSION_NOTE = "快速輸入一律帶價值區標籤（台股 ETF、美股產業），已在總表的列也改";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
 const OCR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
@@ -7899,6 +7899,9 @@ function renderCloudSnapshot() {
   let qeDDIdx = -1;
   const qeSay = (msg) => { state.arkQEMsg = msg; if (qeHint) qeHint.textContent = msg; };
   const qeFind = (sym, mkt) => state.arkBPRows.findIndex((r) => String(r.symbol || "").toUpperCase().trim() === sym && marketForSymbol(r.symbol) === mkt);
+  // 快速輸入一律帶價值區標籤：台股 ETF、美股產業（v0.59.2，Sin 12/03：已在總表的列也改，要別的再點列上標籤）
+  const qeZoneCat = (mkt) => (mkt === "US" ? "IND" : "ETF");
+  const QE_CAT_LABEL = { ETF: "ETF", IND: "產業", NON: "非" };
 
   function qeConfirmSym() {
     const mkt = state.arkBPMarket || "TW";
@@ -7912,7 +7915,9 @@ function renderCloudSnapshot() {
     if (j >= 0) {
       els.cloudSnapshot.querySelector(`[data-ark-bp-idx="${j}"]`)?.classList.add("is-qe-hit");
       const cur = String(state.arkBPRows[j].shares ?? "").trim();
-      qeSay(`${sym} 已在總表${cur ? `，目前 ${cur} 股` : ""}`);
+      const zone = qeZoneCat(mkt);
+      const oldCat = state.arkBPRows[j].cat;
+      qeSay(`${sym} 已在總表${cur ? `，目前 ${cur} 股` : ""}${oldCat !== zone ? `，分類會改「${QE_CAT_LABEL[zone]}」` : ""}`);
     } else {
       qeSay(`${sym} 是新標的，分類帶「${mkt === "US" ? "產業" : "ETF"}」`);
     }
@@ -7994,15 +7999,19 @@ function renderCloudSnapshot() {
     if (v === "" || !(Number(v) >= 0)) { qeSay("先打股數"); return; }
     let j = qeFind(sym, mkt);
     let msg;
+    const zone = qeZoneCat(mkt);
     if (j >= 0) {
-      const old = String(state.arkBPRows[j].shares ?? "").trim();
-      state.arkBPRows[j].shares = v;
-      state.arkBPRows[j].touched = true;
-      msg = `${sym} ${old && old !== v ? `${old} → ` : ""}${v} 股，已帶到下方（按儲存才寫入）`;
+      const row = state.arkBPRows[j];
+      const old = String(row.shares ?? "").trim();
+      const oldCat = row.cat;
+      row.shares = v;
+      row.touched = true;
+      row.cat = zone;
+      const catNote = oldCat !== zone ? `，分類 ${QE_CAT_LABEL[oldCat] || oldCat || "空白"} → ${QE_CAT_LABEL[zone]}` : "";
+      msg = `${sym} ${old && old !== v ? `${old} → ` : ""}${v} 股${catNote}，已帶到下方（按儲存才寫入）`;
     } else {
       state.arkBPDismissed.delete(sym);
-      // 快速輸入新增的一律帶價值區標籤：美股產業、台股 ETF（v0.58.1，Sin 11/18；已在總表的列不改）
-      state.arkBPRows.push({ symbol: sym, shares: v, cat: mkt === "US" ? "IND" : "ETF", isNew: true, touched: true, _mkt: mkt });
+      state.arkBPRows.push({ symbol: sym, shares: v, cat: zone, isNew: true, touched: true, _mkt: mkt });
       j = state.arkBPRows.length - 1;
       msg = `${sym} ${v} 股，已新增到下方（按儲存才寫入）`;
     }
