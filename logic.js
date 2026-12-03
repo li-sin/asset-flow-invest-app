@@ -480,3 +480,30 @@ export function combineAssetSeries(tw, us) {
     return { date: p.date, tw: p.total, us: u.total, usTwd, fx: u.fx || 1, total: p.total + usTwd, missing: (p.missing || 0) + (u.missing || 0) };
   });
 }
+
+// ===== 方舟紀錄月曆（v0.59.4，Sin 12/03：要看得出哪天有記）=====
+// ym "YYYY-MM"；recDates＝該市場有紀錄的日子；skipDates＝首頁按過「休市略過」的日子
+// 回傳 { lead: 1 號是星期幾（0＝日）, cells: [{ date, day, kind }] }
+// kind：rec 有紀錄｜miss 交易日（週一～五）沒記｜skip 休市略過｜today 今天還沒記｜we 週末｜future 未來｜pre 第一筆紀錄之前
+export function arkCalendarCells(ym, recDates, todayStr, skipDates = []) {
+  const [y, m] = String(ym).split("-").map(Number);
+  const rec = new Set(recDates || []);
+  const skip = new Set(skipDates || []);
+  const first = [...rec].sort()[0] || "";
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells = [];
+  for (let d = 1; d <= n; d++) {
+    const date = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    let kind;
+    if (rec.has(date)) kind = "rec";
+    else if (date > todayStr) kind = "future";
+    else if (wd === 0 || wd === 6) kind = "we";
+    else if (!first || date < first) kind = "pre";
+    else if (skip.has(date)) kind = "skip";
+    else if (date === todayStr) kind = "today";
+    else kind = "miss";
+    cells.push({ date, day: d, kind });
+  }
+  return { lead: new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), cells };
+}

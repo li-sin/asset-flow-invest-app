@@ -4285,3 +4285,24 @@ button.ark-bp-cat-badge { border: 0; cursor: pointer; font: inherit; }
 
 /* 實際帳戶總額（v0.57.12）：推算那列跟在實際下面、淡一點 */
 .ark-bt-merged tr.is-you-derived td { color: var(--muted); }
+
+/* 方舟紀錄月曆（v0.59.4） */
+.ark-rec-cal { margin: 6px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; max-width: 320px; }
+.ark-rec-cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.ark-rec-cal-title { font-weight: 600; min-width: 84px; text-align: center; }
+.ark-rec-cal-sum { font-size: var(--fs-caption); color: var(--muted); margin-left: auto; }
+.ark-rec-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.ark-rec-cal-wk { text-align: center; font-size: var(--fs-caption); color: var(--muted); padding: 2px 0; }
+.ark-rec-cal-day { height: 32px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.ark-rec-cal-day:hover:not(:disabled) { background: var(--hover-bg); }
+.ark-rec-cal-day.is-rec { background: color-mix(in srgb, var(--blue) 22%, transparent); color: var(--blue); }
+.ark-rec-cal-day.is-miss { border: 1px dashed var(--amber); color: var(--amber); }
+.ark-rec-cal-day.is-skip, .ark-rec-cal-day.is-we, .ark-rec-cal-day.is-pre { color: var(--muted); }
+.ark-rec-cal-day.is-future { opacity: 0.3; cursor: default; }
+.ark-rec-cal-day.is-sel { outline: 2px solid var(--blue); outline-offset: -1px; }
+.ark-rec-cal-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: var(--fs-caption); color: var(--muted); }
+.ark-rec-cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.ark-rec-cal-legend i.is-rec { background: color-mix(in srgb, var(--blue) 22%, transparent); }
+.ark-rec-cal-legend i.is-miss { border: 1px dashed var(--amber); }
+.ark-rec-cal-legend i.is-skip { background: var(--line); }
+.ark-bp-idle-preset.is-active { border-color: var(--blue); color: var(--blue); }

@@ -854,6 +854,7 @@ function arkBPPrefillFromLast() {
 // 切換方舟紀錄頁市場（v0.57.4）：閒錢欄跟著換成該市場自己的值（沒存的輸入先暫存，切回來還在）
 function switchArkBPMarket(mkt) {
   state.arkQEMsg = "";
+  state.arkRecCalMonth = null;
   state.arkQECat = null;
   const from = state.arkBPMarket || "TW";
   state.arkBPIdleByMkt[from] = { idle: state.arkBPIdleCash, calc: state.arkBPCalcCash };
@@ -1386,6 +1387,35 @@ function arkBPLevelRowHtml(mkt, curDate) {
       </div>`;
 }
 
+// ===== 方舟紀錄月曆（v0.59.4，Sin 12/03 選 A）=====
+// 平常收起來，按「📅 月曆」才展開；有紀錄＝藍底、交易日（週一～五）沒記＝橘虛線、首頁按過「休市略過」＝灰；點日期跳過去並收起（data-ark-cal-go）
+function arkRecCalendarHtml(mkt, recDates, curDate, todayStr) {
+  const ym = state.arkRecCalMonth || curDate.slice(0, 7);
+  const skips = arkRemindSkips().filter((k) => k.startsWith(`${mkt}:`)).map((k) => k.slice(mkt.length + 1));
+  const { lead, cells } = window.arkCalendarCells(ym, recDates, todayStr, skips);
+  const [y, m] = ym.split("-").map(Number);
+  const shift = (k) => new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7);
+  const prevYm = shift(-1), nextYm = shift(1);
+  const firstYm = (recDates[0] || todayStr).slice(0, 7);
+  const tip = { rec: "有紀錄", miss: "交易日沒記", skip: "休市略過", today: "今天還沒記", we: "週末", future: "", pre: "還沒開始記" };
+  const recN = cells.filter((c) => c.kind === "rec").length;
+  const missN = cells.filter((c) => c.kind === "miss").length;
+  return `<div class="ark-rec-cal">
+      <div class="ark-rec-cal-head">
+        <button class="ark-bp-hist-nav-btn" type="button" data-ark-cal-month="${prevYm}" ${prevYm < firstYm ? "disabled" : ""} title="上個月">◂</button>
+        <span class="ark-rec-cal-title">${y} 年 ${m} 月</span>
+        <button class="ark-bp-hist-nav-btn" type="button" data-ark-cal-month="${nextYm}" ${nextYm > todayStr.slice(0, 7) ? "disabled" : ""} title="下個月">▸</button>
+        <span class="ark-rec-cal-sum">${mkt === "US" ? "美股" : "台股"}記 ${recN} 天${missN ? `・沒記 ${missN} 天` : ""}</span>
+      </div>
+      <div class="ark-rec-cal-grid">
+        ${[..."日一二三四五六"].map((w) => `<span class="ark-rec-cal-wk">${w}</span>`).join("")}
+        ${"<span></span>".repeat(lead)}
+        ${cells.map((c) => `<button type="button" class="ark-rec-cal-day is-${c.kind}${c.date === curDate ? " is-sel" : ""}" ${c.kind === "future" ? "disabled" : `data-ark-cal-go="${c.date}"`}${tip[c.kind] ? ` title="${tip[c.kind]}"` : ""}>${c.day}</button>`).join("")}
+      </div>
+      <div class="ark-rec-cal-legend"><span><i class="is-rec"></i>有紀錄</span><span><i class="is-miss"></i>交易日沒記</span><span><i class="is-skip"></i>休市略過</span></div>
+    </div>`;
+}
+
 // ===== 首頁記錄提醒（v0.56.0）=====
 // 各市場「最近一次開盤」那場（marketSessionDate）水位或方舟紀錄沒記 → 提醒到下一場開盤前；休市日可按「休市略過」（存本機）
 const ARK_REMIND_SKIP_KEY = "assetflow-ark-remind-skip";
@@ -1424,6 +1454,7 @@ function arkRemindHtml() {
 // 補記以前的日子：換日期就重新帶入那天以前（含）最近的紀錄與位階（v0.53.5；v0.56.0 移到外層給首頁提醒共用）
 function setArkBPDate(d) {
   state.arkQEMsg = "";
+  state.arkRecCalMonth = null; // 月曆跟著選的日子換月
   state.arkQECat = null;
   const discard = state.arkBPDirty;
   if (discard && !confirm("這天有修改還沒儲存，確定要換日期？（修改會不見）")) { renderCloudSnapshot(); return; }
@@ -1561,10 +1592,12 @@ function renderArkBPRecordTab(positions) {
         <button class="ark-bp-hist-nav-btn" data-ark-rec-go="${escapeHtml(prevDate)}" type="button" ${prevDate ? "" : "disabled"} title="上一個有紀錄的日子">◂</button>
         <input class="ark-bp-date-input" type="date" id="ark-bp-date" value="${escapeHtml(curDate)}" max="${escapeHtml(todayStr)}" title="選要看／要記的日子">
         <button class="ark-bp-hist-nav-btn" data-ark-rec-go="${escapeHtml(nextDate)}" type="button" ${nextDate ? "" : "disabled"} title="下一個有紀錄的日子">▸</button>
+        <button class="ark-bp-idle-preset${state.arkRecCalOpen ? " is-active" : ""}" type="button" id="ark-rec-cal-toggle" title="看這個月哪幾天有紀錄">📅 月曆</button>
         ${isPast ? '<button class="ark-bp-idle-preset" type="button" id="ark-bp-date-today">回今天</button>' : ""}
         <span class="ark-bp-date-label">${isRecorded ? "已有紀錄" : "新紀錄"}</span>
         ${isRecorded ? `<button class="ark-bp-hist-del" data-ark-bp-del-date="${escapeHtml(curDate)}" type="button">刪除這天</button>` : ""}
       </div>
+      ${state.arkRecCalOpen ? arkRecCalendarHtml(mkt, recDates, curDate, todayStr) : ""}
       <div class="ark-bp-idle-row">
         <label>閒錢</label>
         <input class="ark-bp-idle-input" type="number" inputmode="numeric" id="ark-bp-idle" value="${escapeHtml(state.arkBPIdleCash)}" placeholder="100000">

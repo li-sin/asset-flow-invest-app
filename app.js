@@ -2,8 +2,8 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.3";
-const APP_VERSION_NOTE = "快速輸入列顯示這次帶的分類標籤（預設台股 ETF、美股產業），點一下可切換";
+const APP_VERSION = "v0.59.4";
+const APP_VERSION_NOTE = "方舟紀錄頁加月曆：看哪天有紀錄、哪個交易日沒記，點日期跳過去";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
 const OCR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
@@ -113,6 +113,8 @@ const state = {
   // 個別點列切換的代號：off／spark 模式＝展開的那些，all 模式＝被收起來的那些（例外清單）
   arkRecExpanded: new Set(),
   arkQEMsg: "", // 快速輸入列的提示（v0.58.0）
+  arkRecCalOpen: false, // 方舟紀錄頁月曆展開（v0.59.4）
+  arkRecCalMonth: null, // 月曆看的月份 YYYY-MM；null＝跟著選的日子
   arkQECat: null, // 快速輸入列選的分類；null＝預設（台股 ETF、美股產業），帶完一筆回預設（v0.59.3）
   arkBPLoading: false,
   arkBPSaving: false,
@@ -7890,6 +7892,25 @@ function renderCloudSnapshot() {
   // 紀錄頁 ◂▸ 跳上／下一個有紀錄的日子（v0.54.0）
   els.cloudSnapshot.querySelectorAll("[data-ark-rec-go]").forEach((btn) => {
     btn.addEventListener("click", () => { if (btn.dataset.arkRecGo) setArkBPDate(btn.dataset.arkRecGo); });
+  });
+  // 方舟紀錄月曆（v0.59.4）：按鈕展開／收起、◂▸ 換月；點日期跳過去並收起（Sin 12/03：平常是收起來的）
+  els.cloudSnapshot.querySelectorAll("[data-ark-cal-go]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const d = btn.dataset.arkCalGo;
+      const prev = state.arkBPDate;
+      state.arkRecCalOpen = false;
+      setArkBPDate(d);
+      // 有沒儲存的修改、按了取消 → 日期沒換，月曆留著
+      if (state.arkBPDate === prev && (d < today() ? d : "") !== prev) { state.arkRecCalOpen = true; renderCloudSnapshot(); }
+    });
+  });
+  els.cloudSnapshot.querySelector("#ark-rec-cal-toggle")?.addEventListener("click", () => {
+    state.arkRecCalOpen = !state.arkRecCalOpen;
+    state.arkRecCalMonth = null;
+    renderCloudSnapshot();
+  });
+  els.cloudSnapshot.querySelectorAll("[data-ark-cal-month]").forEach((btn) => {
+    btn.addEventListener("click", () => { state.arkRecCalMonth = btn.dataset.arkCalMonth; renderCloudSnapshot(); });
   });
   // 快速輸入列（v0.58.0）：代號 Enter → 股數 Enter → 帶到下方總表（已有＝改那列股數、沒有＝新增一列），游標回代號
   // 自動篩選下拉選單（v0.59.0）：邊打邊從歷史＋總表代號篩選，點選或 ↑↓Enter 選中
