@@ -4037,6 +4037,7 @@ textarea {
 .ark-qe-dd-sym { font-weight: 600; }
 .ark-qe-dd-tag { font-size: var(--fs-caption); color: var(--muted); margin-left: 8px; white-space: nowrap; }
 .ark-qe-dd-item.is-hist .ark-qe-dd-tag { color: var(--amber); }
+.ark-qe-cat { padding: 6px 10px; border: 1px solid; border-radius: 8px; background: transparent; font: inherit; cursor: pointer; white-space: nowrap; }
 .ark-qe-hint { min-height: 1.2em; font-size: var(--fs-caption); color: var(--muted); margin: 2px 0 4px; }
 .ark-rec-row.is-qe-hit { background: rgba(10, 132, 255, 0.14); }
 .ark-rec-row.is-qe-flash { animation: arkQeFlash 1.6s ease-out; }

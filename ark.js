@@ -854,6 +854,7 @@ function arkBPPrefillFromLast() {
 // 切換方舟紀錄頁市場（v0.57.4）：閒錢欄跟著換成該市場自己的值（沒存的輸入先暫存，切回來還在）
 function switchArkBPMarket(mkt) {
   state.arkQEMsg = "";
+  state.arkQECat = null;
   const from = state.arkBPMarket || "TW";
   state.arkBPIdleByMkt[from] = { idle: state.arkBPIdleCash, calc: state.arkBPCalcCash };
   state.arkBPMarket = mkt;
@@ -1423,6 +1424,7 @@ function arkRemindHtml() {
 // 補記以前的日子：換日期就重新帶入那天以前（含）最近的紀錄與位階（v0.53.5；v0.56.0 移到外層給首頁提醒共用）
 function setArkBPDate(d) {
   state.arkQEMsg = "";
+  state.arkQECat = null;
   const discard = state.arkBPDirty;
   if (discard && !confirm("這天有修改還沒儲存，確定要換日期？（修改會不見）")) { renderCloudSnapshot(); return; }
   state.arkBPDate = d && d < today() ? d : "";
@@ -1590,6 +1592,7 @@ function renderArkBPRecordTab(positions) {
             <div class="ark-qe-dropdown" id="ark-qe-dropdown"></div>
           </span>
           <input class="ark-qe-input" type="number" id="ark-qe-sh" ${mkt === "US" ? 'inputmode="decimal" step="any"' : 'inputmode="numeric"'} placeholder="股數" enterkeyhint="done">
+          ${(() => { const qc = state.arkQECat || (mkt === "US" ? "IND" : "ETF"); return `<button class="ark-qe-cat ark-bp-cat-${qc.toLowerCase()}" type="button" id="ark-qe-cat" tabindex="-1" title="快速輸入帶的分類：點一下切換，帶完一筆回預設">${catLabel[qc] || qc}</button>`; })()}
         </span>
         <button class="button ghost ark-bp-add-top" type="button" id="ark-bp-add-blank">＋ 空白列</button>
         <span class="ark-rec-trend-modes" role="group" aria-label="趨勢圖">

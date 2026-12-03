@@ -2,8 +2,8 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.2";
-const APP_VERSION_NOTE = "快速輸入一律帶價值區標籤（台股 ETF、美股產業），已在總表的列也改";
+const APP_VERSION = "v0.59.3";
+const APP_VERSION_NOTE = "快速輸入列顯示這次帶的分類標籤（預設台股 ETF、美股產業），點一下可切換";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
 const OCR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
@@ -113,6 +113,7 @@ const state = {
   // 個別點列切換的代號：off／spark 模式＝展開的那些，all 模式＝被收起來的那些（例外清單）
   arkRecExpanded: new Set(),
   arkQEMsg: "", // 快速輸入列的提示（v0.58.0）
+  arkQECat: null, // 快速輸入列選的分類；null＝預設（台股 ETF、美股產業），帶完一筆回預設（v0.59.3）
   arkBPLoading: false,
   arkBPSaving: false,
   arkBPIdleCash: "",
@@ -7899,9 +7900,20 @@ function renderCloudSnapshot() {
   let qeDDIdx = -1;
   const qeSay = (msg) => { state.arkQEMsg = msg; if (qeHint) qeHint.textContent = msg; };
   const qeFind = (sym, mkt) => state.arkBPRows.findIndex((r) => String(r.symbol || "").toUpperCase().trim() === sym && marketForSymbol(r.symbol) === mkt);
-  // 快速輸入一律帶價值區標籤：台股 ETF、美股產業（v0.59.2，Sin 12/03：已在總表的列也改，要別的再點列上標籤）
-  const qeZoneCat = (mkt) => (mkt === "US" ? "IND" : "ETF");
+  // 快速輸入帶的分類：預設台股 ETF、美股產業，已在總表的列也改（v0.59.2，Sin 12/03）
+  // 代號旁的標籤顯示這次會帶什麼，點一下切換；帶完一筆回預設（v0.59.3，Sin：預設也要顯示、也要可以調整）
+  const qeZoneCat = (mkt) => state.arkQECat || (mkt === "US" ? "IND" : "ETF");
   const QE_CAT_LABEL = { ETF: "ETF", IND: "產業", NON: "非" };
+  const qeCatBtn = els.cloudSnapshot.querySelector("#ark-qe-cat");
+  // 確認代號後的提示（換標籤時也重算，避免提示跟標籤對不上）
+  function qeSymNote(sym, mkt) {
+    const zone = qeZoneCat(mkt);
+    const j = qeFind(sym, mkt);
+    if (j < 0) return { j, msg: `${sym} 是新標的，分類帶「${QE_CAT_LABEL[zone]}」` };
+    const cur = String(state.arkBPRows[j].shares ?? "").trim();
+    const oldCat = state.arkBPRows[j].cat;
+    return { j, msg: `${sym} 已在總表${cur ? `，目前 ${cur} 股` : ""}${oldCat !== zone ? `，分類會改「${QE_CAT_LABEL[zone]}」` : ""}` };
+  }
 
   function qeConfirmSym() {
     const mkt = state.arkBPMarket || "TW";
@@ -7911,16 +7923,9 @@ function renderCloudSnapshot() {
     qeSym.value = sym;
     qeCloseDD();
     els.cloudSnapshot.querySelectorAll(".is-qe-hit").forEach((el) => el.classList.remove("is-qe-hit"));
-    const j = qeFind(sym, mkt);
-    if (j >= 0) {
-      els.cloudSnapshot.querySelector(`[data-ark-bp-idx="${j}"]`)?.classList.add("is-qe-hit");
-      const cur = String(state.arkBPRows[j].shares ?? "").trim();
-      const zone = qeZoneCat(mkt);
-      const oldCat = state.arkBPRows[j].cat;
-      qeSay(`${sym} 已在總表${cur ? `，目前 ${cur} 股` : ""}${oldCat !== zone ? `，分類會改「${QE_CAT_LABEL[zone]}」` : ""}`);
-    } else {
-      qeSay(`${sym} 是新標的，分類帶「${mkt === "US" ? "產業" : "ETF"}」`);
-    }
+    const { j, msg } = qeSymNote(sym, mkt);
+    if (j >= 0) els.cloudSnapshot.querySelector(`[data-ark-bp-idx="${j}"]`)?.classList.add("is-qe-hit");
+    qeSay(msg);
     qeSh?.focus();
     qeSh?.select?.();
   }
@@ -7966,6 +7971,18 @@ function renderCloudSnapshot() {
   }
 
   qeSym?.addEventListener("input", () => { qeShowDD(qeSym.value); });
+  // 標籤：mousedown 擋掉，游標留在原本的輸入框（手機鍵盤不收起）
+  qeCatBtn?.addEventListener("mousedown", (e) => e.preventDefault());
+  qeCatBtn?.addEventListener("click", () => {
+    const mkt = state.arkBPMarket || "TW";
+    const next = mkt === "US" ? { IND: "NON", NON: "IND" } : { ETF: "IND", IND: "NON", NON: "ETF" };
+    const cat = next[qeZoneCat(mkt)] || (mkt === "US" ? "IND" : "ETF");
+    state.arkQECat = cat;
+    qeCatBtn.className = `ark-qe-cat ark-bp-cat-${cat.toLowerCase()}`;
+    qeCatBtn.textContent = QE_CAT_LABEL[cat];
+    const sym = String(qeSym?.value || "").toUpperCase().trim();
+    if (sym && marketForSymbol(sym) === mkt) qeSay(qeSymNote(sym, mkt).msg);
+  });
   qeSym?.addEventListener("focus", () => { if (qeSym.value.trim()) qeShowDD(qeSym.value); });
   qeSym?.addEventListener("blur", () => { setTimeout(qeCloseDD, 200); });
   qeDD?.addEventListener("mousedown", (e) => {
@@ -8013,10 +8030,11 @@ function renderCloudSnapshot() {
       state.arkBPDismissed.delete(sym);
       state.arkBPRows.push({ symbol: sym, shares: v, cat: zone, isNew: true, touched: true, _mkt: mkt });
       j = state.arkBPRows.length - 1;
-      msg = `${sym} ${v} 股，已新增到下方（按儲存才寫入）`;
+      msg = `${sym} ${v} 股，分類 ${QE_CAT_LABEL[zone]}，已新增到下方（按儲存才寫入）`;
     }
     state.arkBPDirty = true;
     state.arkQEMsg = msg;
+    state.arkQECat = null; // 帶完一筆回預設
     renderCloudSnapshot();
     els.cloudSnapshot.querySelector(`[data-ark-bp-idx="${j}"]`)?.classList.add("is-qe-flash");
     els.cloudSnapshot.querySelector("#ark-qe-sym")?.focus();
