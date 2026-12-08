@@ -2,8 +2,8 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.4";
-const APP_VERSION_NOTE = "方舟紀錄頁加月曆：看哪天有紀錄、哪個交易日沒記，點日期跳過去";
+const APP_VERSION = "v0.59.5";
+const APP_VERSION_NOTE = "修正 Safari 開啟時一直重新整理、報價載入失敗";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
 const OCR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
@@ -8987,17 +8987,31 @@ async function tryRestoreGoogleSession() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(GOOGLE_TOKEN_STORAGE_KEY) || "null"); } catch {}
   if (!saved?.token || Date.now() >= (saved.exp || 0)) return false;
+  // 只有 Google 說 token 無效、或帳號不在白名單才刪 token（v0.59.5）：
+  // 網路錯誤（Safari「Load failed」，fetch 丟 TypeError）或載入資料出錯時保留，重整就能再試，不必重登
+  let tokenBad = false;
   try {
-    const profile = await fetchGoogleProfile(saved.token); // 同時驗 token 是否仍有效
-    authorizeGoogleProfile(profile); // 白名單不符會 throw
+    let profile;
+    try {
+      profile = await fetchGoogleProfile(saved.token); // 同時驗 token 是否仍有效
+    } catch (error) {
+      if (!(error instanceof TypeError)) tokenBad = true;
+      throw error;
+    }
+    try {
+      authorizeGoogleProfile(profile); // 白名單不符會 throw
+    } catch (error) {
+      tokenBad = true;
+      throw error;
+    }
     googleAccessToken = saved.token;
     googleAccessTokenExpiresAt = saved.exp;
     try { sessionStorage.setItem("afi_token", saved.token); } catch {}
     await loadAppAfterAuth();
     return true;
   } catch (error) {
-    try { localStorage.removeItem(GOOGLE_TOKEN_STORAGE_KEY); } catch {}
-    console.warn("恢復登入失敗，改走登入閘門", error);
+    if (tokenBad) { try { localStorage.removeItem(GOOGLE_TOKEN_STORAGE_KEY); } catch {} }
+    console.warn(tokenBad ? "恢復登入失敗（token 無效），改走登入閘門" : "恢復登入時出錯（保留登入，重整再試）", error);
     return false;
   }
 }
@@ -9038,16 +9052,31 @@ async function init() {
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   let refreshing = false;
+  // 重整防護（v0.59.5，12/08 Safari 一直重新整理）：
+  //   ① 開頁時還沒有 service worker（第一次安裝、清過網站資料）→ 新的接手不重整：這頁本來就是從網路抓的最新版
+  //   ② 同一分頁 30 秒內最多因換版重整一次 → 就算 Safari 一直重裝 service worker 也不會無限重整
+  //   刻意不放 logic.js：Safari 出事時 logic.js 本身常載不到（Can't find variable: today），防護要能獨立運作
+  let hadController = !!navigator.serviceWorker.controller;
+  const RELOAD_KEY = "afi_sw_reload_at";
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (refreshing) return;
     if (authFlowInProgress) return;
+    if (!hadController) { hadController = true; return; } // 之後再換版（開著沒關、又部署新版）照常重整
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0; } catch {}
+    if (Date.now() - last < 30000) {
+      console.warn("service worker 30 秒內又換版，這次不自動重整");
+      return;
+    }
+    try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch {}
     refreshing = true;
     window.location.reload();
   });
   // updateViaCache:"none" → 更新檢查時連 sw.js 本身都不吃 HTTP 快取，確保新版即時偵測
+  // 不再註冊完立刻 registration.update()（v0.59.5）：開頁導覽時瀏覽器本來就會檢查新版，
+  // Safari 在第一次安裝還沒完成時再叫一次 update，疑似會多裝一次 → 舊的被關、進行中的請求全失敗
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((registration) => {
     swRegistration = registration;
-    registration.update?.();
   }).catch((error) => console.warn("service worker", error));
 }
 

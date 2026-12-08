@@ -1,4 +1,4 @@
-const CACHE_NAME = "assetflow-invest-v338";
+const CACHE_NAME = "assetflow-invest-v339";
 const ASSETS = [
   "./",
   "./index.html",
@@ -36,8 +36,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  // 自家殼層檔（導覽 / html / js / css）繞過 HTTP 快取，確保每次連線都拿最新版本；
-  // 跨網域（Google API、報價 proxy、OCR CDN）維持預設，避免破壞其快取與 opaque 回應。
+  // 跨網域（Google API、Sheets、報價 proxy、OCR CDN）不攔截、不存快取，由瀏覽器直接連（v0.59.5）：
+  // 12/08 Safari 的 service worker 一被關（Service Worker context closed），經過它的請求全部 Load failed，
+  // 讀 Sheet、抓報價、恢復登入一起壞；不經過它就不受 service worker 起落影響，也不再把 API 回應塞進快取。
+  if (url.origin !== self.location.origin) return;
+  // 自家殼層檔（導覽 / html / js / css）繞過 HTTP 快取，確保每次連線都拿最新版本
   const isAppShell = url.origin === self.location.origin
     && (event.request.mode === "navigate" || /\.(?:html|js|css)$/.test(url.pathname) || url.pathname.endsWith("/"));
   event.respondWith(networkFirst(event.request, isAppShell));
