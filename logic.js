@@ -115,6 +115,37 @@ export function arkBPShareChanged(row) {
   return Number(row.shares || 0) !== Number(row.srcShares || 0);
 }
 
+// 方舟紀錄存檔合併（v0.59.6，12/09 兩台各存一個市場，後存的把先存的蓋掉）：
+// 存檔前先重讀 Sheet 拿到最新的 fresh，只換掉「這個市場、這一天」的列，其他列照 Sheet 最新的留著
+// renames：這次在畫面上做的「其他日子一起改代號」[{market, from, to, dates:[...]}]，套到 fresh 上（不然重讀會把改代號弄丟）
+export function arkBPMergeForSave(fresh, { date, market, newEntries, renames = [], marketOf }) {
+  const kept = [];
+  for (const r of fresh || []) {
+    if (r.date === date && marketOf(r.symbol) === market) continue;
+    const rn = renames.find((x) => x.market === market && x.from === r.symbol && x.dates.includes(r.date));
+    kept.push(rn ? { ...r, symbol: rn.to } : r);
+  }
+  return [...kept, ...(newEntries || [])];
+}
+// 位階同理：只換這天的美股位階，改代號一起套
+export function arkRankMergeForSave(fresh, { date, market = "US", newEntries, renames = [] }) {
+  const kept = [];
+  for (const r of fresh || []) {
+    if (r.date === date && r.market === market) continue;
+    const rn = renames.find((x) => x.market === r.market && x.from === r.symbol && x.dates.includes(r.date));
+    kept.push(rn ? { ...r, symbol: rn.to } : r);
+  }
+  return [...kept, ...(newEntries || [])];
+}
+// 刪除也從 fresh 刪：target 有值＝只刪一筆（同日同代號重複時，比對日期＋代號＋股數），否則刪那天（指定代號就只刪那支）
+export function arkBPRemoveFromFresh(fresh, { date, symbol = "", target = null }) {
+  if (target) {
+    const i = (fresh || []).findIndex((r) => r.date === target.date && r.symbol === target.symbol && Number(r.shares) === Number(target.shares));
+    return i < 0 ? [...(fresh || [])] : fresh.filter((_, k) => k !== i);
+  }
+  return (fresh || []).filter((r) => r.date !== date || (symbol && r.symbol !== symbol));
+}
+
 // 今天沒填股數的價值區列 → 改「非」（v0.58.1，Sin 11/18：沒填＝不在價值區；在價值區但閒錢不夠會明確打 0）
 // 沒填＝帶入列還停在「上次 M/D」（沒改、沒點確認、不是今天更新的），或新列股數空白
 // 價值區：美股 IND、台股 ETF；回傳改成「非」的代號（會直接改 rows 的 cat）

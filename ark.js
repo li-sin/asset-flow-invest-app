@@ -407,27 +407,39 @@ function handleArkClearedRedo(key) {
 }
 
 // ── 方舟 Buying Power ──────────────────────────────────────────
+// 從 Sheet 讀方舟紀錄（不動 state）：載入和存檔前重讀共用（v0.59.6）
+async function readBuyingPowerFresh() {
+  const rows = await readSheetValues(SHEET_NAMES.buyingPower, "A:G");
+  const records = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r[0]) continue;
+    records.push({
+      date: String(r[0] || ""),
+      idleCash: Number(r[1]) || 0,
+      symbol: String(r[2] || ""),
+      shares: Number(r[3]) || 0,
+      cat: String(r[4] || "ETF"),
+      updatedOn: String(r[5] || r[0] || ""),
+      calcCash: Number(r[6]) || 0, // 方舟試算閒錢（0＝同實際閒錢），v0.53.0
+    });
+  }
+  return records;
+}
+async function readArkRankFresh() {
+  const rows = await readSheetValues(SHEET_NAMES.arkRank, "A:D").catch(() => []);
+  return rows.slice(1)
+    .filter((r) => r[0] && r[3])
+    .map((r) => ({ date: normalizeDateText(r[0]), market: normalizeMarketKey(r[1]), rank: Number(r[2]) || 0, symbol: String(r[3]).toUpperCase().trim() }));
+}
 async function loadBuyingPowerRecords(silent) {
   if (state.arkBPLoading) return;
   state.arkBPLoading = true;
   if (!silent) renderCloudSnapshot();
   try {
-    const rows = await readSheetValues(SHEET_NAMES.buyingPower, "A:G");
-    const records = [];
-    for (let i = 1; i < rows.length; i++) {
-      const r = rows[i];
-      if (!r[0]) continue;
-      records.push({
-        date: String(r[0] || ""),
-        idleCash: Number(r[1]) || 0,
-        symbol: String(r[2] || ""),
-        shares: Number(r[3]) || 0,
-        cat: String(r[4] || "ETF"),
-        updatedOn: String(r[5] || r[0] || ""),
-        calcCash: Number(r[6]) || 0, // 方舟試算閒錢（0＝同實際閒錢），v0.53.0
-      });
-    }
+    const records = await readBuyingPowerFresh();
     state.arkBPRecords = records;
+    state.arkBPRenames = []; // 記憶體已換成 Sheet 最新的，之前的改代號紀錄不用再套
     state.arkBPLoaded = true;
     arkBPPrefillFromLast();
     await loadArkRankRecords();
@@ -443,10 +455,7 @@ async function loadBuyingPowerRecords(silent) {
 
 async function loadArkRankRecords() {
   try {
-    const rows = await readSheetValues(SHEET_NAMES.arkRank, "A:D").catch(() => []);
-    state.arkRankRecords = rows.slice(1)
-      .filter((r) => r[0] && r[3])
-      .map((r) => ({ date: normalizeDateText(r[0]), market: normalizeMarketKey(r[1]), rank: Number(r[2]) || 0, symbol: String(r[3]).toUpperCase().trim() }));
+    state.arkRankRecords = await readArkRankFresh();
     arkRankPrefill();
   } catch (e) { console.warn("loadArkRankRecords", e); }
 }
@@ -908,12 +917,16 @@ async function saveArkBPRecords() {
   let toNonPrevCat = [];
   try {
     const date = state.arkBPDate || today();
-    const kept = state.arkBPRecords.filter((r) => !(r.date === date && marketForSymbol(r.symbol) === mkt));
+    // 先重讀 Sheet（v0.59.6）：別台裝置剛存的紀錄不在這台記憶體裡，用記憶體整表寫回會把它蓋掉
+    const fresh = await readBuyingPowerFresh();
+    const otherSaved = !state.arkBPRecords.some((r) => r.date === date && marketForSymbol(r.symbol) === mkt)
+      && fresh.some((r) => r.date === date && marketForSymbol(r.symbol) === mkt);
+    if (otherSaved && !confirm(`別台裝置已經存了 ${date.slice(5).replace("-", "/")} 的${mkt === "TW" ? "台股" : "美股"}紀錄，確定要用這台的內容覆蓋？`)) return;
     toNonPrevCat = toNon.map((r) => [r, r.cat]);
     const nonSyms = window.arkBPUnfilledToNon(toNon, mkt, date); // 確定要存了才真的改 rows 的分類
     const newEntries = validRows.map((r) => ({ date, idleCash: cash, calcCash: calc, symbol: r.symbol.toUpperCase(), shares: Number(r.shares), cat: r.cat || "ETF",
       updatedOn: arkBPRowUpdated(r) || !r.updatedOn ? date : r.updatedOn }));
-    const allRecords = [...kept, ...newEntries];
+    const allRecords = window.arkBPMergeForSave(fresh, { date, market: mkt, newEntries, renames: state.arkBPRenames || [], marketOf: marketForSymbol });
     await writeBuyingPowerRecords(allRecords);
     if (mkt === "US") await saveArkRankRecords(date);
     if (lvNum !== null && lvNum !== lvRec?.targetLevel) await saveTargetLevelToSheet(mkt, lvNum, date);
@@ -937,11 +950,11 @@ async function writeArkRankRecords(records) {
   }
 }
 async function saveArkRankRecords(date) {
-  const kept = state.arkRankRecords.filter((r) => !(r.date === date && r.market === "US"));
+  const fresh = await readArkRankFresh(); // 先重讀（v0.59.6，同方舟紀錄）
   const seen = new Set();
   const add = [1, 2, 3, 4, 5].filter((k) => state.arkRankSel[k] && !seen.has(state.arkRankSel[k]) && seen.add(state.arkRankSel[k]))
     .map((k) => ({ date, market: "US", rank: k, symbol: state.arkRankSel[k] }));
-  await writeArkRankRecords([...kept, ...add]);
+  await writeArkRankRecords(window.arkRankMergeForSave(fresh, { date, market: "US", newEntries: add, renames: state.arkBPRenames || [] }));
 }
 
 // idx 有值＝只刪那一筆（同日同代號重複時用，v0.52.5）
@@ -958,12 +971,12 @@ async function deleteArkBPDate(date, symbol = "", idx = "") {
   if (!confirm(msg)) return;
   try {
     const target = idx !== "" && idx !== undefined ? state.arkBPRecords[Number(idx)] : null;
-    const remaining = target
-      ? state.arkBPRecords.filter((r) => r !== target)
-      : state.arkBPRecords.filter((r) => r.date !== date || (symbol && r.symbol !== symbol));
-    await writeBuyingPowerRecords(remaining);
-    if (!symbol && state.arkRankRecords.some((r) => r.date === date)) {
-      await writeArkRankRecords(state.arkRankRecords.filter((r) => r.date !== date));
+    // 從 Sheet 最新的刪（v0.59.6），別台剛存的不會被一起蓋掉
+    const fresh = await readBuyingPowerFresh();
+    await writeBuyingPowerRecords(window.arkBPRemoveFromFresh(fresh, { date, symbol, target }));
+    if (!symbol) {
+      const freshRank = await readArkRankFresh();
+      if (freshRank.some((r) => r.date === date)) await writeArkRankRecords(freshRank.filter((r) => r.date !== date));
     }
     await loadBuyingPowerRecords();
   } catch (e) {

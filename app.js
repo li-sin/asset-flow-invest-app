@@ -2,7 +2,7 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.5";
+const APP_VERSION = "v0.59.6";
 const APP_VERSION_NOTE = "修正 Safari 開啟時一直重新整理、報價載入失敗";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
@@ -108,6 +108,7 @@ const state = {
   arkBTCloses: { TW: "idle", US: "idle" }, // 回測歷史收盤：idle/loading/done（各市場只抓一次）
   arkBPMarket: "TW",
   arkBPRecords: [],
+  arkBPRenames: [], // 「其他日子一起改代號」還沒存的紀錄，存檔重讀 Sheet 後再套（v0.59.6）
   // 紀錄頁趨勢圖模式（v0.54.2）："off"＝全部收合、"spark"＝中間小圖（寬螢幕）、"all"＝全部展開；每次開 App 都 off（Sin：記錄時要一次看到全部標的）
   arkRecTrendMode: "off",
   // 個別點列切換的代號：off／spark 模式＝展開的那些，all 模式＝被收起來的那些（例外清單）
@@ -7814,6 +7815,7 @@ function renderCloudSnapshot() {
         const dates = new Set(others.map((t) => t.date));
         for (const t of others) t.symbol = sym;
         for (const r of state.arkRankRecords || []) if (r.market === mkt && r.symbol === oldSym && dates.has(r.date)) r.symbol = sym;
+        (state.arkBPRenames ||= []).push({ market: mkt, from: oldSym, to: sym, dates: [...dates] }); // 存檔重讀 Sheet 後要再套一次（v0.59.6）
       }
       state.arkBPDismissed.add(oldSym); // 打錯的代號若剛好在庫存，別被自動帶回來
       row.symbol = sym;

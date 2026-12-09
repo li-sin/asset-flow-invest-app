@@ -3,13 +3,13 @@ import {
   classifySymbolMarket, normalizeMarketKey, splitRowsByMarket, unclassifiedSymbolRows,
   toNum,
   stripHeaderRow, computeFirstBuyMerge,
-  arkBPPrefillRows, arkBPShareChanged, arkBPRowUpdated, arkBPRowStatus, arkBPUnfilledToNon, arkBPCalcCashMismatch,
+  arkBPPrefillRows, arkBPShareChanged, arkBPRowUpdated, arkBPRowStatus, arkBPUnfilledToNon, arkBPCalcCashMismatch, arkBPMergeForSave, arkRankMergeForSave, arkBPRemoveFromFresh,
   newSymbolsVsPrevSnapshot,
   simulateArkStrategy,
   marketSessionDate,
   arkCalendarCells,
   derivedTotalAsset, combineAssetSeries, preTradeSnapshot, cashFlowGaps, expectedIdleTwd, knownCashFlows, impliedLevelPct, actualVsDerived,
-} from './logic.js?v=0.59.5'; // ?v＝HTTP cache bust，每次 push 跟 index.html 一起改
+} from './logic.js?v=0.59.6'; // ?v＝HTTP cache bust，每次 push 跟 index.html 一起改
 
 window.taipeiNow = taipeiNow;
 window.today = today;
@@ -26,6 +26,9 @@ window.arkBPRowUpdated = arkBPRowUpdated;
 window.arkBPUnfilledToNon = arkBPUnfilledToNon;
 window.arkBPRowStatus = arkBPRowStatus;
 window.arkBPCalcCashMismatch = arkBPCalcCashMismatch;
+window.arkBPMergeForSave = arkBPMergeForSave;
+window.arkRankMergeForSave = arkRankMergeForSave;
+window.arkBPRemoveFromFresh = arkBPRemoveFromFresh;
 window.newSymbolsVsPrevSnapshot = newSymbolsVsPrevSnapshot;
 window.simulateArkStrategy = simulateArkStrategy;
 window.marketSessionDate = marketSessionDate;
