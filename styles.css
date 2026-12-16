@@ -3920,13 +3920,6 @@ textarea {
   margin: var(--sp-2) 0;
 }
 
-.ark-bp-save-row {
-  display: flex;
-  gap: 10px;
-  padding: var(--sp-3) 0;
-  justify-content: flex-end;
-}
-
 .ark-sig-pop {
   position: absolute;
   z-index: 1000;
@@ -4024,6 +4017,14 @@ textarea {
 .ark-rec-expand-norm { font-size: var(--fs-caption); color: var(--muted); }
 .ark-rec-expand .ark-bp-trend-box { border-bottom: 0; }
 .ark-rec-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* 快速輸入＋儲存往下捲時釘在上面（v0.59.7）。外層 overflow hidden 會讓 sticky 失效 → 只在有這排的頁面改 clip；
+   topbar 的 sticky 原本也因此沒作用，這頁照舊不釘，免得兩排疊在一起 */
+.ark-rec-pin { position: sticky; top: 0; z-index: 4; margin: 0 -14px; padding: 4px 14px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+body:has(.ark-rec-pin),
+.app-shell:has(.ark-rec-pin) { overflow-x: clip; overflow-y: visible; }
+.dashboard-card:has(> .ark-rec-pin) { overflow: clip; }
+.app-shell:has(.ark-rec-pin) .topbar { position: relative; }
+.ark-rec-row input { scroll-margin-top: 120px; } /* Tab／Enter 跳到的格子不要被釘住的那排蓋到 */
 .ark-rec-expand[data-ark-rec-collapse] { cursor: pointer; }
 /* 快速輸入列（v0.58.0） */
 .ark-qe { display: inline-flex; gap: 6px; align-items: center; }

@@ -1631,6 +1631,7 @@ function renderArkBPRecordTab(positions) {
       ${mkt === "US" ? arkRankPickerHtml(positions, curDate) : ""}
       ${dupCount ? `<p class="ark-bp-warn-note">⚠️ ${dupCount} 支同一天記了兩次以上：按其中一列的 − 移除多的再儲存</p>` : ""}
       ${usNotes}
+      <div class="ark-rec-pin">
       <div class="ark-rec-tools">
         <span class="ark-qe" title="快速輸入：代號 Enter → 股數 Enter，帶到下方總表（按儲存才寫入）">
           <span class="ark-qe-sym-wrap">
@@ -1647,15 +1648,14 @@ function renderArkBPRecordTab(positions) {
           <button class="holdings-subtab${trendMode === "all" ? " is-active" : ""}" type="button" data-ark-rec-mode="all">全部展開</button>
           <button class="holdings-subtab${trendMode === "off" ? " is-active" : ""}" type="button" data-ark-rec-mode="off">全部收合</button>
         </span>
+        <button class="button primary" type="button" id="ark-bp-save" ${state.arkBPSaving ? "disabled" : ""}>${state.arkBPSaving ? "儲存中…" : "儲存"}</button>
       </div>
       <div class="ark-qe-hint" id="ark-qe-hint">${escapeHtml(state.arkQEMsg || "")}</div>
+      </div>
       <div class="ark-rec-header">
         <span class="ar-rm"></span><span class="ar-sym">標的</span>${isSpark ? '<span class="ar-spark" title="虛線＝中位數、橘點＝股數偏高（超過中位數×1.5）、藍點＝選的這天；點圓點看數值">趨勢 ⓘ</span>' : ""}<span class="ar-sh">股數</span><span class="ar-st"></span><span class="ar-cat">分類</span><span class="ar-norm">標準化</span><span class="ar-sig"></span><span class="ar-exp"></span>
       </div>
       ${visibleIndices.length ? rowsHtml : '<p class="muted-text" style="padding:8px 0">尚無' + (mkt === "TW" ? "台股" : "美股") + '標的</p>'}
-      <div class="ark-bp-save-row">
-        <button class="button primary" type="button" id="ark-bp-save" ${state.arkBPSaving ? "disabled" : ""}>${state.arkBPSaving ? "儲存中…" : "儲存"}</button>
-      </div>
     </section>
   `;
 }
