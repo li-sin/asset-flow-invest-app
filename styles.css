@@ -3640,6 +3640,12 @@ textarea {
   margin-left: auto;
   flex-wrap: wrap;
 }
+/* 測試用（v0.59.8）：切回第一下按不到，顯示收到的事件；不擋點擊 */
+.ark-tap-log {
+  position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 92px); z-index: 50;
+  margin: 0; padding: 6px 8px; border-radius: 8px; pointer-events: none;
+  background: rgba(0, 0, 0, 0.8); color: #a0a0a5; font-size: 12px; line-height: 1.4;
+}
 .ark-refill-btn {
   padding: 5px 12px;
   font-size: var(--fs-small);

@@ -2,8 +2,8 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.7";
-const APP_VERSION_NOTE = "修正 Safari 開啟時一直重新整理、報價載入失敗";
+const APP_VERSION = "v0.59.8";
+const APP_VERSION_NOTE = "測試：iPad 切回來第一下按不到";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
 const OCR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
