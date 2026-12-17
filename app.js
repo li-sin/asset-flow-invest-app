@@ -2,8 +2,8 @@
 const DB_NAME = "assetflow_invest_screenshots";
 const DB_VERSION = 1;
 const STORE = "entries";
-const APP_VERSION = "v0.59.8";
-const APP_VERSION_NOTE = "測試：iPad 切回來第一下按不到";
+const APP_VERSION = "v0.59.9";
+const APP_VERSION_NOTE = "iPad 從方舟切回來，第一下就按得到";
 document.getElementById("main-css").href = `./styles.css?v=${APP_VERSION}`;
 const TARGET_LEVEL_STORAGE_KEY = "assetflow_invest_target_levels_v1";
 const OCR_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";

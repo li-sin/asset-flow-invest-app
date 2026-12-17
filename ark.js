@@ -317,32 +317,11 @@ function renderArkRefill(marketSummaries, dataDate, marketsWithSnap) {
       ${historyWarning}
       <p class="muted-text ark-refill-desc">按「複製${firstLabel}」→ 切到方舟貼上 → 回來按「複製${secondLabel}」→ 貼上 → 自動跳下一支。無變動的標的：今天回填過顯示「✓ 已回填」（換手機/電腦看都一樣）、更早回填的顯示「未布局」（暗色）；股數沒動、只有券商重算均價的顯示「僅均價 ±X」，不算待辦、想改才按「仍要回填」；已清倉的標的會提醒去方舟按 −，完成後按「✓ 完成」。若某支被記成已回填、方舟其實沒收到，按該列的「↻ 重填」可叫回待回填。</p>
       ${activeBody}
-      <p class="ark-tap-log" data-ark-tap-log>${escapeHtml(arkTapLogText())}</p>
     </section>`;
 }
-// 【測試用，查完就拿掉】iPad 從方舟切回來第一下按不到：記下 App 收到哪些事件，畫面下方灰字顯示（v0.59.8）
-// 有「按下」沒「點擊」＝網頁收到了但沒算成點擊（可修）；連「按下」都沒有＝iPadOS 拿去切換視窗（改不了）
-const arkTapLog = [];
-function arkTapLogText() {
-  return `${APP_VERSION} 測試｜${arkTapLog.length ? arkTapLog.join(" → ") : "還沒收到事件"}`;
-}
-function arkTapNote(label) {
-  arkTapLog.push(`${new Date().toTimeString().slice(3, 8)} ${label}`);
-  if (arkTapLog.length > 8) arkTapLog.shift();
-  const el = document.querySelector("[data-ark-tap-log]");
-  if (el) el.textContent = arkTapLogText();
-}
-function bindArkTapLog() {
-  const onButton = (e) => (e.target?.closest?.("button") ? "按鈕" : "空白");
-  window.addEventListener("blur", () => arkTapNote("離開"));
-  window.addEventListener("focus", () => arkTapNote("回來"));
-  document.addEventListener("visibilitychange", () => arkTapNote(document.hidden ? "隱藏" : "顯示"));
-  document.addEventListener("touchstart", (e) => arkTapNote(`按下${onButton(e)}`), { capture: true, passive: true });
-  document.addEventListener("touchend", () => arkTapNote("放開"), { capture: true, passive: true });
-  document.addEventListener("touchcancel", () => arkTapNote("取消"), { capture: true, passive: true });
-  document.addEventListener("click", (e) => arkTapNote(`點擊${onButton(e)}`), true);
-}
-bindArkTapLog();
+// iPad 從方舟切回來第一下按不到（v0.59.9）：v0.59.8 測試版加了觸控監聽後，Sin 在 iPad 每次第一下都按得到，所以留著。
+// 原因是推測：網頁有監聽觸控時，iPadOS 才把切回來的第一下傳進網頁。看起來沒做事，但不要刪
+["touchstart", "touchend"].forEach((type) => document.addEventListener(type, () => {}, { capture: true, passive: true }));
 function scrollToNextArkRefill() {
   setTimeout(() => {
     if (!els.cloudSnapshot) return;

@@ -1,4 +1,4 @@
-const CACHE_NAME = "assetflow-invest-v342";
+const CACHE_NAME = "assetflow-invest-v343";
 const ASSETS = [
   "./",
   "./index.html",
